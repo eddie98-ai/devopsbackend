@@ -1,0 +1,298 @@
+services:
+  nginx:
+    image: nginx:alpine
+    container_name: nginx-proxy
+    ports:
+      - "${NGINX_PORT_HTTP:-80}:80"
+      - "${NGINX_PORT_HTTPS:-443}:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf
+      - ./site.conf:/etc/nginx/sites-enabled/default
+      - ./ssl:/etc/nginx/ssl
+    depends_on:
+      - auth-service-1
+      - auth-service-2
+      - payment-service-1
+      - payment-service-2
+    restart: "always"
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - app-network
+
+  auth-service-1:
+    build: ../backend/service_a
+    container_name: auth-service-1
+    expose:
+      - "${AUTH_SERVICE_INTERNAL_PORT:-8000}"
+    env_file:
+      - ../backend/service_a/.env
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${AUTH_DB_USER}:${AUTH_DB_PASSWORD}@auth-db-1:5432/${AUTH_DB_NAME}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_ALGORITHM=${JWT_ALGORITHM}
+      - ACCESS_TOKEN_EXPIRE_MINUTES=${ACCESS_TOKEN_EXPIRE_MINUTES}
+      - REDIS_URL=redis://auth-redis-1:${AUTH_REDIS_PORT}
+    depends_on:
+      auth-db-1:
+        condition: service_healthy
+      auth-redis-1:
+        condition: service_healthy
+    restart: "always"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+    networks:
+      - app-network
+
+  auth-service-2:
+    build: ../backend/service_a
+    container_name: auth-service-2
+    expose:
+      - "${AUTH_SERVICE_INTERNAL_PORT:-8000}"
+    env_file:
+      - ../backend/service_a/.env
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${AUTH_DB_USER}:${AUTH_DB_PASSWORD}@auth-db-2:5432/${AUTH_DB_NAME}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_ALGORITHM=${JWT_ALGORITHM}
+      - ACCESS_TOKEN_EXPIRE_MINUTES=${ACCESS_TOKEN_EXPIRE_MINUTES}
+      - REDIS_URL=redis://auth-redis-2:${AUTH_REDIS_PORT}
+    depends_on:
+      auth-db-2:
+        condition: service_healthy
+      auth-redis-2:
+        condition: service_healthy
+    restart: "always"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+    networks:
+      - app-network
+
+  payment-service-1:
+    build: ../backend/service_b
+    container_name: payment-service-1
+    expose:
+      - "${PAYMENT_SERVICE_INTERNAL_PORT:-8000}"
+    env_file:
+      - ../backend/service_b/.env
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${PAYMENT_DB_USER}:${PAYMENT_DB_PASSWORD}@payment-db-1:5432/${PAYMENT_DB_NAME}
+      - AUTH_SERVICE_URL=http://auth-service-1:${AUTH_SERVICE_INTERNAL_PORT:-8000}
+      - REDIS_URL=redis://payment-redis-1:${PAYMENT_REDIS_PORT}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_ALGORITHM=${JWT_ALGORITHM}
+      - LOG_LEVEL=${LOG_LEVEL}
+    depends_on:
+      payment-db-1:
+        condition: service_healthy
+      payment-redis-1:
+        condition: service_healthy
+      auth-service-1:
+        condition: service_healthy
+    restart: "always"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+    networks:
+      - app-network
+
+  payment-service-2:
+    build: ../backend/service_b
+    container_name: payment-service-2
+    expose:
+      - "${PAYMENT_SERVICE_INTERNAL_PORT:-8000}"
+    env_file:
+      - ../backend/service_b/.env
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${PAYMENT_DB_USER}:${PAYMENT_DB_PASSWORD}@payment-db-2:5432/${PAYMENT_DB_NAME}
+      - AUTH_SERVICE_URL=http://auth-service-2:${PAYMENT_SERVICE_INTERNAL_PORT:-8000}
+      - REDIS_URL=redis://payment-redis-2:${PAYMENT_REDIS_PORT}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_ALGORITHM=${JWT_ALGORITHM}
+      - LOG_LEVEL=${LOG_LEVEL}
+    depends_on:
+      payment-db-2:
+        condition: service_healthy
+      payment-redis-2:
+        condition: service_healthy
+      auth-service-2:
+        condition: service_healthy
+    restart: "always"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+    networks:
+      - app-network
+
+  # Databases and Redis (unchanged)
+  auth-db-1:
+    image: postgres:15-alpine
+    container_name: auth-db-1
+    environment:
+      - POSTGRES_DB=${AUTH_DB_NAME}
+      - POSTGRES_USER=${AUTH_DB_USER}
+      - POSTGRES_PASSWORD=${AUTH_DB_PASSWORD}
+    volumes:
+      - auth_db_1_data:/var/lib/postgresql/data
+    restart: "always"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AUTH_DB_USER} -d ${AUTH_DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - app-network
+
+  auth-db-2:
+    image: postgres:15-alpine
+    container_name: auth-db-2
+    environment:
+      - POSTGRES_DB=${AUTH_DB_NAME}
+      - POSTGRES_USER=${AUTH_DB_USER}
+      - POSTGRES_PASSWORD=${AUTH_DB_PASSWORD}
+    volumes:
+      - auth_db_2_data:/var/lib/postgresql/data
+    restart: "always"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AUTH_DB_USER} -d ${AUTH_DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - app-network
+
+  auth-redis-1:
+    image: redis:7-alpine
+    container_name: auth-redis-1
+    command: redis-server --appendonly yes --appendfsync always
+    volumes:
+      - auth_redis_1_data:/data
+    restart: "always"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - app-network
+
+  auth-redis-2:
+    image: redis:7-alpine
+    container_name: auth-redis-2
+    command: redis-server --appendonly yes --appendfsync always
+    volumes:
+      - auth_redis_2_data:/data
+    restart: "always"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - app-network
+
+  payment-db-1:
+    image: postgres:15-alpine
+    container_name: payment-db-1
+    environment:
+      - POSTGRES_DB=${PAYMENT_DB_NAME}
+      - POSTGRES_USER=${PAYMENT_DB_USER}
+      - POSTGRES_PASSWORD=${PAYMENT_DB_PASSWORD}
+    volumes:
+      - payment_db_1_data:/var/lib/postgresql/data
+    restart: "always"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PAYMENT_DB_USER} -d ${PAYMENT_DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - app-network
+
+  payment-db-2:
+    image: postgres:15-alpine
+    container_name: payment-db-2
+    environment:
+      - POSTGRES_DB=${PAYMENT_DB_NAME}
+      - POSTGRES_USER=${PAYMENT_DB_USER}
+      - POSTGRES_PASSWORD=${PAYMENT_DB_PASSWORD}
+    volumes:
+      - payment_db_2_data:/var/lib/postgresql/data
+    restart: "always"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PAYMENT_DB_USER} -d ${PAYMENT_DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - app-network
+
+  payment-redis-1:
+    image: redis:7-alpine
+    container_name: payment-redis-1
+    command: redis-server --appendonly yes --appendfsync always
+    volumes:
+      - payment_redis_1_data:/data
+    restart: "always"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - app-network
+
+  payment-redis-2:
+    image: redis:7-alpine
+    container_name: payment-redis-2
+    command: redis-server --appendonly yes --appendfsync always
+    volumes:
+      - payment_redis_2_data:/data
+    restart: "always"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - app-network
+
+volumes:
+  auth_db_1_data:
+  auth_db_2_data:
+  auth_redis_1_data:
+  auth_redis_2_data:
+  payment_db_1_data:
+  payment_db_2_data:
+  payment_redis_1_data:
+  payment_redis_2_data:
+
+networks:
+  app-network:
+    driver: bridge

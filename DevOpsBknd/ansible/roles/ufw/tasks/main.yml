@@ -1,0 +1,43 @@
+---
+- name: Install UFW
+  apt:
+    name: ufw
+    state: present
+    update_cache: yes
+
+- name: Allow SSH (port 22)
+  ufw:
+    rule: allow
+    port: '22'
+    proto: tcp
+
+- name: Allow HTTP (port 80)
+  ufw:
+    rule: allow
+    port: '80'
+    proto: tcp
+
+- name: Allow HTTPS (port 443)
+  ufw:
+    rule: allow
+    port: '443'
+    proto: tcp
+
+- name: Restrict PostgreSQL to localhost only
+  ufw:
+    rule: allow
+    port: '5432'
+    proto: tcp
+    src: 127.0.0.1
+
+- name: Restrict Redis to localhost only
+  ufw:
+    rule: allow
+    port: '6379'
+    proto: tcp
+    src: 127.0.0.1
+
+- name: Enable UFW
+  ufw:
+    state: enabled
+    policy: deny

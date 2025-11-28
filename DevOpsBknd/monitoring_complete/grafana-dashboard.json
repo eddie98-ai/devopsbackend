@@ -1,0 +1,144 @@
+{
+  "title": "Opareta Monitoring Dashboard",
+  "schemaVersion": 37,
+  "version": 1,
+  "refresh": "5s",
+  "timezone": "browser",
+  "panels": [
+
+    {
+      "type": "table",
+      "title": "Service Health (UP/DOWN)",
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 5 },
+      "targets": [
+        {
+          "expr": "up",
+          "legendFormat": "{{instance}}"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "sortBy": [{ "displayName": "Value", "desc": true }]
+      }
+    },
+
+    {
+      "type": "timeseries",
+      "title": "Request Rate (req/sec)",
+      "gridPos": { "x": 0, "y": 5, "w": 12, "h": 7 },
+      "targets": [
+        {
+          "expr": "rate(http_requests_total[1m])",
+          "legendFormat": "{{instance}}"
+        }
+      ]
+    },
+
+    {
+      "type": "timeseries",
+      "title": "Request Latency (95th Percentile)",
+      "gridPos": { "x": 12, "y": 5, "w": 12, "h": 7 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le, instance))",
+          "legendFormat": "{{instance}}"
+        }
+      ]
+    },
+
+    {
+      "type": "timeseries",
+      "title": "Payment Success Rate",
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 7 },
+      "targets": [
+        {
+          "expr": "rate(payment_status_total{status=\"SUCCESS\"}[5m])",
+          "legendFormat": "SUCCESS"
+        }
+      ]
+    },
+
+    {
+      "type": "timeseries",
+      "title": "Payment Failure Rate",
+      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 7 },
+      "targets": [
+        {
+          "expr": "rate(payment_status_total{status=\"FAILED\"}[5m])",
+          "legendFormat": "FAILED"
+        }
+      ]
+    },
+
+    {
+      "type": "gauge",
+      "title": "CPU Usage (%)",
+      "gridPos": { "x": 0, "y": 19, "w": 8, "h": 6 },
+      "targets": [
+        {
+          "expr": "100 - (avg by (instance)(rate(node_cpu_seconds_total{mode=\"idle\"}[2m])) * 100)",
+          "legendFormat": "{{instance}}"
+        }
+      ],
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"] },
+        "showThresholdLabels": false
+      }
+    },
+
+    {
+      "type": "gauge",
+      "title": "Memory Usage (%)",
+      "gridPos": { "x": 8, "y": 19, "w": 8, "h": 6 },
+      "targets": [
+        {
+          "expr": "(node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) / node_memory_MemTotal_bytes * 100",
+          "legendFormat": "{{instance}}"
+        }
+      ],
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      }
+    },
+
+    {
+      "type": "gauge",
+      "title": "Disk Usage (%)",
+      "gridPos": { "x": 16, "y": 19, "w": 8, "h": 6 },
+      "targets": [
+        {
+          "expr": "100 - (node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"} * 100)",
+          "legendFormat": "{{instance}}"
+        }
+      ],
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      }
+    },
+
+    {
+      "type": "timeseries",
+      "title": "Database Connections",
+      "gridPos": { "x": 0, "y": 25, "w": 12, "h": 7 },
+      "targets": [
+        {
+          "expr": "pg_stat_activity_count",
+          "legendFormat": "DB Connections"
+        }
+      ]
+    },
+
+    {
+      "type": "timeseries",
+      "title": "Redis Queue Depth",
+      "gridPos": { "x": 12, "y": 25, "w": 12, "h": 7 },
+      "targets": [
+        {
+          "expr": "redis_connected_clients",
+          "legendFormat": "Redis Clients"
+        }
+      ]
+    }
+
+  ]
+}

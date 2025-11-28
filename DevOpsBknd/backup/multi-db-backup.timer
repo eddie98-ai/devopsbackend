@@ -1,0 +1,10 @@
+[Unit]
+Description=Run multi-db backup daily
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+Unit=multi-db-backup.service
+
+[Install]
+WantedBy=timers.target

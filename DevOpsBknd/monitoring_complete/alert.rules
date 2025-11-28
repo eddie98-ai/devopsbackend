@@ -1,0 +1,27 @@
+groups:
+- name: required-alerts
+  rules:
+
+  - alert: ServiceDown
+    expr: up == 0
+    for: 30s
+    labels:
+      severity: critical
+    annotations:
+      description: "Service {{ $labels.instance }} is DOWN."
+
+  - alert: HighErrorRate
+    expr: rate(http_requests_total{status=~"5.."}[5m]) > 0.05
+    for: 2m
+    labels:
+      severity: warning
+    annotations:
+      description: "High 5xx error rate (>5%)."
+
+  - alert: LowDiskSpace
+    expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) < 0.2
+    for: 2m
+    labels:
+      severity: critical
+    annotations:
+      description: "Disk space below 20%."

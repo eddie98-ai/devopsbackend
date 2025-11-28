@@ -1,0 +1,13 @@
+[Unit]
+Description=Multi-Database Backup Service
+Wants=multi-db-backup.timer
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/ubuntu/DevOpsBknd/backup
+ExecStart=/bin/bash /home/ubuntu/DevOpsBknd/backup/backup_all.sh
+User=root
+Group=root
+
+[Install]
+WantedBy=timers.target

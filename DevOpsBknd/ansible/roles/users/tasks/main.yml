@@ -1,0 +1,37 @@
+---
+- name: Create deploy user
+  user:
+    name: deploy
+    comment: "Deployment user"
+    shell: /bin/bash
+    generate_ssh_key: yes
+    ssh_key_bits: 4096
+    ssh_key_file: .ssh/id_rsa
+    state: present
+
+- name: Add deploy user to sudo group
+  user:
+    name: deploy
+    groups: sudo
+    append: yes
+
+- name: Ensure deploy user's .ssh directory exists
+  file:
+    path: /home/deploy/.ssh
+    state: directory
+    owner: deploy
+    group: deploy
+    mode: '0700'
+
+- name: Add specific SSH public key for deploy user if provided
+  authorized_key:
+    user: deploy
+    state: present
+    key: "{{ deploy_user_public_key }}"
+  when: deploy_user_public_key is defined
+
+# If no specific key is provided, we'll skip adding keys but won't fail
+- name: Inform that no SSH key was provided
+  debug:
+    msg: "No specific SSH public key provided, skipping key configuration"
+  when: deploy_user_public_key is not defined

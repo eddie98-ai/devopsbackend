@@ -1,0 +1,12 @@
+---
+- name: Provision server with Docker, security, and monitoring
+  hosts: production
+  become: yes
+  gather_facts: yes
+
+  roles:
+    - role: security
+    - role: users
+    - role: ufw
+    - role: docker
+    - role: monitoring

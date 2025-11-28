@@ -1,0 +1,97 @@
+version: '3.8'
+
+services:
+  # Authentication Service (Service A)
+  auth-service:
+    build:
+      context: ./service_a
+      dockerfile: Dockerfile
+    container_name: auth-service
+    env_file:
+      - ./service_a/.env
+    ports:
+      - "8000:8000"
+    depends_on:
+      - auth-db
+      - auth-redis
+    networks:
+      - app-network
+
+  # Authentication Service Database
+  auth-db:
+    image: postgres:15-alpine
+    container_name: auth-db
+    environment:
+      - POSTGRES_DB=auth_db
+      - POSTGRES_USER=auth_user
+      - POSTGRES_PASSWORD=auth_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - auth_db_data:/var/lib/postgresql/data
+    networks:
+      - app-network
+
+  # Authentication Service Redis
+  auth-redis:
+    image: redis:7-alpine
+    container_name: auth-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - auth_redis_data:/data
+    networks:
+      - app-network
+
+  # Payment Service (Service B)
+  payment-service:
+    build:
+      context: ./service_b
+      dockerfile: Dockerfile
+    container_name: payment-service
+    env_file:
+      - ./service_b/.env
+    ports:
+      - "8001:8000"  # Expose on port 8001 to avoid conflict with auth-service
+    depends_on:
+      - payment-db
+      - payment-redis
+      - auth-service  # Depends on Service A
+    networks:
+      - app-network
+
+  # Payment Service Database
+  payment-db:
+    image: postgres:15-alpine
+    container_name: payment-db
+    environment:
+      - POSTGRES_DB=payment_db
+      - POSTGRES_USER=payment_user
+      - POSTGRES_PASSWORD=payment_pass
+    ports:
+      - "5433:5432"  # Use different port to avoid conflict with auth-db
+    volumes:
+      - payment_db_data:/var/lib/postgresql/data
+    networks:
+      - app-network
+
+  # Payment Service Redis
+  payment-redis:
+    image: redis:7-alpine
+    container_name: payment-redis
+    ports:
+      - "6380:6379"  # Different port to avoid conflict with auth-redis
+    volumes:
+      - payment_redis_data:/data
+    networks:
+      - app-network
+
+volumes:
+  auth_db_data:
+  auth_redis_data:
+  payment_db_data:
+  payment_redis_data:
+
+networks:
+  app-network:
+    driver: bridge
